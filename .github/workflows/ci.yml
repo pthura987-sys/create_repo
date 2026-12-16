@@ -1,4 +1,4 @@
-name: Full CI CD and Release
+name: Local Laptop CI CD and Release
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -24,28 +24,25 @@ jobs:
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Deploy over SSH
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Deploy to local folder on laptop
         run: |
-          mkdir -p ~/.ssh
-          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "cd /var/www/my-ci-project && git pull origin main && npm test"
+          TARGET_DIR="$HOME/deploy-test/my-ci-project"
+          mkdir -p "$TARGET_DIR"
+          cp -r math.js math.test.js package.json "$TARGET_DIR/"
+          cd "$TARGET_DIR"
+          npm test
 
   release:
     needs: test
     if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: self-hosted
     permissions:
       contents: write
-    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
